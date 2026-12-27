@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Время, Дата и Погода</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { min-height: 100vh; display: flex; justify-content: center; align-items: center; background: linear-gradient(135deg, #1e3c72, #2a5298); color: #fff; padding: 16px 16px 44px; position: relative; transition: background 0.8s ease; }
+        body.night { background: linear-gradient(135deg, #090d16, #161f33); }
+        .dashboard { background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 28px; padding: 45px 40px; width: 100%; max-width: 520px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3); text-align: center; transition: background 0.8s ease, border-color 0.8s ease; }
+        body.night .dashboard { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); }
+        .time { font-size: 4.8rem; font-weight: 700; letter-spacing: -2px; line-height: 1; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+        .date { font-size: 1.25rem; color: rgba(255, 255, 255, 0.85); text-transform: capitalize; margin-bottom: 20px; }
+        .cal-btn { padding: 11px 22px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 1.05rem; cursor: pointer; margin-bottom: 22px; transition: 0.2s; -webkit-tap-highlight-color: transparent; }
+        .cal-btn:hover { background: rgba(255, 255, 255, 0.25); }
+        .cal-panel { display: none; background: rgba(0, 0, 0, 0.2); border-radius: 18px; padding: 18px; margin-bottom: 22px; }
+        body.night .cal-panel { background: rgba(0, 0, 0, 0.35); }
+        .cal-panel.open { display: block; }
+        .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 1.1rem; font-weight: 600; text-transform: capitalize; }
+        .cal-head button { background: rgba(255, 255, 255, 0.15); border: none; color: #fff; width: 34px; height: 34px; border-radius: 10px; font-size: 1rem; cursor: pointer; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; font-size: 1rem; }
+        .cal-day-name { font-size: 0.85rem; color: rgba(255, 255, 255, 0.6); padding-bottom: 4px; }
+        .cal-day-name.weekend { color: #ff9999; font-weight: 600; }
+        .cal-cell { aspect-ratio: 1; display: flex; justify-content: center; align-items: center; border-radius: 10px; background: rgba(255, 255, 255, 0.08); cursor: pointer; user-select: none; position: relative; -webkit-tap-highlight-color: transparent; }
+        .cal-cell:hover { background: rgba(255, 255, 255, 0.2); }
+        .cal-cell.weekend { color: #ff9999; background: rgba(255, 100, 100, 0.12); }
+        .cal-cell.today { background: #ffffff; color: #1e3c72; font-weight: 700; box-shadow: 0 0 12px rgba(255, 255, 255, 0.4); }
+        .cal-cell.today:hover { background: #e2e8f0; }
+        .cal-cell.marked::after { content: ''; position: absolute; width: 82%; height: 82%; border: 3px solid #ff4d4d; border-radius: 50%; pointer-events: none; }
+        .divider { height: 1px; background: rgba(255, 255, 255, 0.2); margin-bottom: 26px; }
+        .city-select { width: 100%; padding: 14px 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 1.05rem; outline: none; margin-bottom: 22px; cursor: pointer; }
+        .city-select option { background: #1e3c72; color: #fff; }
+        body.night .city-select option { background: #0f172a; }
+        .weather-box { background: rgba(255, 255, 255, 0.95); border-radius: 18px; padding: 18px; display: flex; justify-content: center; align-items: center; min-height: 130px; transition: opacity 0.8s ease; }
+        body.night .weather-box { opacity: 0.85; }
+        .weather-box img { max-width: 100%; height: auto; display: block; border-radius: 8px; }
+        .footer-text { position: fixed; bottom: 14px; right: 18px; font-size: 0.9rem; color: rgba(255, 255, 255, 0.7); text-align: right; }
+
+        @media (max-width: 480px) {
+            body { padding: 12px 12px 40px; }
+            .dashboard { padding: 28px 18px; border-radius: 22px; }
+            .time { font-size: 3.4rem; letter-spacing: -1px; }
+            .date { font-size: 1.05rem; }
+            .cal-panel { padding: 12px; }
+            .cal-grid { gap: 5px; font-size: 0.95rem; }
+            .weather-box { padding: 12px; }
+            .footer-text { bottom: 10px; right: 14px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="time" id="clock">00:00:00</div>
+        <div class="date" id="date">Загрузка даты...</div>
+        <button class="cal-btn" onclick="toggleCal()">📅 Календарь</button>
+
+        <div class="cal-panel" id="calPanel">
+            <div class="cal-head">
+                <button onclick="shiftMonth(-1)">◀</button>
+                <span id="calTitle"></span>
+                <button onclick="shiftMonth(1)">▶</button>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <select class="city-select" id="citySelect" onchange="changeCity()">
+            <option value="27612">Москва</option>
+            <option value="26063">Санкт-Петербург</option>
+            <option value="27595">Казань</option>
+            <option value="29634">Новосибирск</option>
+            <option value="28440">Екатеринбург</option>
+            <option value="27459">Нижний Новгород</option>
+            <option value="37099">Сочи</option>
+        </select>
+
+        <div class="weather-box">
+            <img id="weatherImg" alt="Погода">
+        </div>
+    </div>
+
+    <div class="footer-text">Сделано Игнатом</div>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        function updateDateTime() {
+            const now = new Date();
+            $('clock').textContent = now.toLocaleTimeString('ru-RU');
+            $('date').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            const h = now.getHours();
+            document.body.classList.toggle('night', h >= 19 || h < 7);
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        let viewDate = new Date();
+        let marked = JSON.parse(localStorage.getItem('calMarked') || '{}');
+
+        if (localStorage.getItem('calOpen') === 'true') $('calPanel').classList.add('open');
+        function toggleCal() {
+            const isOpen = $('calPanel').classList.toggle('open');
+            localStorage.setItem('calOpen', isOpen);
+        }
+
+        function renderCal() {
+            const now = new Date();
+            const y = viewDate.getFullYear(), m = viewDate.getMonth();
+            $('calTitle').textContent = viewDate.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+            const firstDay = (new Date(y, m, 1).getDay() + 6) % 7;
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+            let html = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d, i) => `<div class="cal-day-name ${i >= 5 ? 'weekend' : ''}">${d}</div>`).join('');
+            html += '<div></div>'.repeat(firstDay);
+            for (let d = 1; d <= daysInMonth; d++) {
+                const key = `${y}-${m}-${d}`;
+                const dow = new Date(y, m, d).getDay();
+                const isWeekend = dow === 0 || dow === 6;
+                const isToday = y === now.getFullYear() && m === now.getMonth() && d === now.getDate();
+                html += `<div class="cal-cell ${isWeekend ? 'weekend' : ''} ${isToday ? 'today' : ''} ${marked[key] ? 'marked' : ''}" onclick="toggleMark('${key}', this)">${d}</div>`;
+            }
+            $('calGrid').innerHTML = html;
+        }
+
+        function toggleMark(key, el) {
+            marked[key] ? delete marked[key] : marked[key] = true;
+            el.classList.toggle('marked');
+            localStorage.setItem('calMarked', JSON.stringify(marked));
+        }
+
+        function shiftMonth(step) { viewDate.setMonth(viewDate.getMonth() + step); renderCal(); }
+        renderCal();
+
+        const savedCity = localStorage.getItem('selectedCity');
+        if (savedCity) $('citySelect').value = savedCity;
+
+        function changeCity() {
+            const code = $('citySelect').value;
+            localStorage.setItem('selectedCity', code);
+            const path = ['https:', '', 'info.weather.yandex.net', code, '2_white.ru.png'].join('/');
+            $('weatherImg').src = path + '?t=' + Date.now();
+        }
+        changeCity();
+    </script>
+</body>
+</html>
